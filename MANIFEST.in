@@ -1,0 +1,8 @@
+include LICENSE
+include NOTICE
+include README.md
+include CHANGELOG.md
+include SKILL.md
+recursive-include rust Cargo.toml Cargo.lock
+recursive-include rust/src *.rs
+recursive-include src py.typed
