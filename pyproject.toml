@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "siglum"
-version = "0.1.0"
-description = "Zero-dependency Open Knowledge Format (OKF) v0.3 engine with Pure Safe Rust core, CLI, and MCP server."
+version = "0.1.1"
+description = "Catch stale agent-edited verifications (I204), path traversal escapes, and schema drift in OKF v0.3 bundles before production using a Pure Safe Rust core and current-only trust evaluator."
 readme = "README.md"
 authors = [
     { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" }

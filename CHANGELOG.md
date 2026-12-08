@@ -1,4 +1,10 @@
 # Changelog
 
+## [0.1.1] - 2026-12-08
+
+### Added
+- Concise technical specification in `docs/spec.md` covering OKF v0.3 validation, current-only trust tiers (§5.3), path resolution (§6), and Pure Safe Rust parity.
+- Pain-first `pyproject.toml` description and refreshed `README.md` with version badge, `## Technical Architecture & Specialist Reference`, `## When NOT to Use`, and `## Maintainer`.
+
 ## 0.1.0 (2026-12-05)
 - Initial release of `siglum`: Pure Safe Rust (`#![forbid(unsafe_code)]`) OKF v0.3 core, Python SDK, CLI, and Stdio JSON-RPC 2.0 MCP server.
