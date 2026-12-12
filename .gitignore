@@ -11,3 +11,8 @@ build/
 mutants/
 .mutmut-cache
 rust/target/
+
+*$py.class
+target/
+.venv/
+venv/

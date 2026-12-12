@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=75.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "siglum"
-version = "0.1.1"
+version = "0.1.2"
 description = "Catch stale agent-edited verifications (I204), path traversal escapes, and schema drift in OKF v0.3 bundles before production using a Pure Safe Rust core and current-only trust evaluator."
 readme = "README.md"
 authors = [
@@ -30,17 +30,17 @@ dependencies = []
 [project.optional-dependencies]
 test = [
     "pytest>=8.0.0",
-    "pytest-cov>=4.1.0",
+    "pytest-cov>=5.0.0",
     "hypothesis>=6.100.0",
 ]
 dev = [
     "pytest>=8.0.0",
-    "pytest-cov>=4.1.0",
+    "pytest-cov>=5.0.0",
     "hypothesis>=6.100.0",
-    "ruff>=0.4.0",
-    "mypy>=1.9.0",
+    "ruff>=0.11.0",
+    "mypy>=1.14.0",
     "bandit>=1.7.8",
-    "build>=1.1.0",
+    "build>=1.2.0",
     "twine>=5.0.0",
     "pre-commit>=3.6.0",
 ]

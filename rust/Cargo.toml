@@ -1,6 +1,6 @@
 [package]
 name = "siglum_core"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 license = "Apache-2.0"
 description = "Pure Safe Rust core for Open Knowledge Format (OKF) v0.3 validation, trust tiers, path resolution, and graph analysis."

@@ -33,7 +33,7 @@ from .models import (
 )
 from .rust_core import using_rust_backend
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "OKF_SPEC_URL",
