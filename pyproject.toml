@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "siglum"
-version = "0.1.2"
+version = "0.1.3"
 description = "Catch stale agent-edited verifications (I204), path traversal escapes, and schema drift in OKF v0.3 bundles before production using a Pure Safe Rust core and current-only trust evaluator."
 readme = "README.md"
 authors = [

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.3] - 2026-12-22
+
+- Package CI matrix/atheris/Rust build fixes and pre-commit v4 updates; synchronize pyproject.toml, rust/Cargo.toml, and package __version__ for v0.1.3.
+
 ## [0.1.2] - 2026-12-12
 
 ### Changed
