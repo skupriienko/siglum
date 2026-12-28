@@ -7,6 +7,9 @@
 
 Agent edits frequently invalidate prior human approvals without updating metadata, while relative path escapes and schema drift break downstream knowledge pipelines. `siglum` validates, resolves, and migrates Open Knowledge Format (OKF) v0.3 bundles with zero runtime dependencies, pairing a `#![forbid(unsafe_code)]` Pure Safe Rust core with a Python SDK, CLI, and Stdio MCP server to catch stale verifications (`I204`), path escapes (`E301`), and schema drift before knowledge reaches production.
 
+## The Problem
+Agent edits frequently invalidate prior human approvals without updating metadata, while relative path escapes and schema drift break downstream knowledge pipelines.
+
 ## Key Capabilities
 
 - **Current-Only Trust Tiers (§5.3):** Evaluates `verified[].at >= generated.at` in UTC; flags edits that invalidate prior human reviews (`I204`).
@@ -34,8 +37,21 @@ Runnable examples are in [examples/](examples/) (`01_quickstart.py`, `02_real_wo
 ## Technical Architecture & Specialist Reference
 
 - **Specification:** [docs/spec.md](docs/spec.md)
+- **Architecture & FMEA:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Competitive Research:** [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md)
 - **Python SDK (`src/siglum/`):** `core.py` (validation, trust tiers, path resolution, graph, conflict, migration), `models.py` (typed dataclasses), `cli.py`, `mcp_server.py`, and `rust_core/`.
 - **Rust Worker (`rust/`):** `#![forbid(unsafe_code)]` `siglum_core` crate (`siglum-worker --worker`) with automatic pure-Python parity fallback (`using_rust_backend()`).
+
+## Competitive Comparison Matrix
+
+See [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) for the ecosystem comparison matrix.
+
+| Dimension | `siglum` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
+| :--- | :---: | :---: | :---: | :---: |
+| Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
+| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
+| Structured verification / tests | Yes | Rarely | Complex setup | Error-prone |
+| Local CI / reproducible output | Yes | Unreliable | Vendor-locked | Manual |
 
 ## When NOT to Use
 
