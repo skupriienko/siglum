@@ -1,95 +1,115 @@
-# Architecture — siglum
+# Architecture — `siglum`
 
-## Overview
+**`siglum`** (`v0.1.3`, `Apache-2.0`, `requires-python = ">=3.10"`, `dependencies = []`) validates, resolves, graphs, and migrates **Open Knowledge Format (OKF) v0.3** bundles with zero runtime Python dependencies. It pairs a `#![forbid(unsafe_code)]` Pure Safe Rust worker (`siglum-worker --worker`) with a 1:1 pure-Python fallback, a CLI (`siglum`), and a Stdio MCP server (`siglum-mcp`).
 
-`siglum` is structured as a modular, locally verifiable oss repository following strict separation between data ingestion/parsing, deterministic core logic, and output serialization/reporting.
-
-## System Pipeline
+## Dual-Plane System Topology
 
 ```text
-+--------------------+     +-----------------------+     +----------------------+
-|   Inputs / Specs   | --> |   Core Logic / Parse  | --> |  Verified Outputs    |
-| (files, args, API) |     | (deterministic rules) |     | (JSON, CSV, CLI/MCP) |
-+--------------------+     +-----------------------+     +----------------------+
++------------------------------------------------------------------------------+
+|                       Client & CI/CD Entrypoints                             |
+|   CLI: siglum (validate | trust | resolve | graph | index | migrate |        |
+|                conflict | benchmark | mcp)                                   |
+|   MCP: siglum-mcp (siglum.mcp_server:main, Stdio JSON-RPC 2.0)               |
++--------------------------------------+---------------------------------------+
                                        |
                                        v
-                           +-----------------------+
-                           |  Validation & Guards  |
-                           | (bounds, schema, SHA) |
-                           +-----------------------+
++------------------------------------------------------------------------------+
+|                     Python Control Plane (src/siglum/)                       |
+|   core.py      — OKF v0.3 validator, §5.3 current-only trust evaluator,      |
+|                  §6 path/URI resolver, §5.4/§5.5 lifecycle, §9 conflicts     |
+|   models.py    — typed report & concept dataclasses                          |
+|   rust_core/   — worker dispatch + fallback.py (using_rust_backend())        |
++--------------------+----------------------------------+----------------------+
+                     |                                  |
+                     v                                  v
++------------------------------------+  +--------------------------------------+
+|   Pure Safe Rust Core (rust/)      |  |   OKF v0.3 Bundle Filesystem         |
+|   siglum_core crate                |  |   *.md with YAML 1.2 frontmatter     |
+|   #![forbid(unsafe_code)]          |  |   Required key: `type` (non-empty)   |
+|   siglum-worker --worker pipe      |  |   Non-concepts skipped (README.md)   |
++--------------------+---------------+  +------------------+-------------------+
+                     |                                     |
+                     +------------------+------------------+
+                                        v
++------------------------------------------------------------------------------+
+|                 Deterministic Conformance & Provenance Report                |
+|   errors_count | i204_concepts (stale verified) | E301 (path escape blocked) |
+|   stale_after advisories | deprecated/superseded_by | conflict tie-breaks    |
++------------------------------------------------------------------------------+
 ```
 
-## Module Responsibilities
+## Core Validation & Resolution Planes
 
-| Layer | Responsibility | Failure Boundary |
+### 1. Current-Only Trust Tier Evaluator (OKF v0.3 §5.3)
+- Evaluates `verified[].at >= generated.at` strictly in UTC.
+- If an AI agent or human edits a concept (`generated.at`) *after* its prior human approval (`verified[].at`), `siglum` downgrades trust to *Unverified* and flags the concept under `I204` (`i204_concepts`).
+- Recognizes structured actor formats (`<producer>/<version>`, `human:<name>`, `team:<id>`) for cross-team accountability.
+
+### 2. Unified Path & URI Resolver (OKF v0.3 §6)
+- Resolves scheme URIs, `/` bundle-root paths, file-relative paths, `%20` percent-encoded segments, and scope descriptors.
+- Enforces strict bundle-root sandbox containment: any `..` traversal escaping the bundle root is blocked as **`E301`**.
+- Supports permissive fallback checks for legacy v0.2 bundles when migrating forward.
+
+### 3. Permissive Conformance & Non-Concept Skipping
+- Every OKF concept file **MUST** carry parseable YAML 1.2 frontmatter containing a non-empty string `type` field.
+- Markdown files lacking `type` (e.g., `README.md`, `AGENTS.md`) are treated as non-concepts and skipped cleanly without failing validation.
+- Unknown `type` values, custom `x-*` extension keys, missing optional fields, and lifecycle flags (`status: deprecated`, `stale_after`) are surfaced as advisory signals rather than brittle hard syntax errors.
+
+### 4. Lifecycle, Freshness & Conflict Resolution (§5.4, §5.5, §9)
+- Tracks `status: deprecated` paired with `superseded_by` target pointers.
+- Evaluates `stale_after` expiration timestamps in UTC so downstream RAG/agent pipelines can down-weight or re-verify aged knowledge.
+- Implements deterministic 4-step conflict tie-breaking when duplicate or competing concept definitions exist in a bundle.
+
+### 5. Dual-Engine Rust/Python Parity (`src/siglum/rust_core/`)
+- `siglum-worker --worker` executes hot-path checks in Pure Safe Rust (`#![forbid(unsafe_code)]`, zero external crates).
+- `src/siglum/rust_core/fallback.py` provides an identical pure-Python fallback, selected automatically when the compiled worker is absent (`using_rust_backend()` reports active engine).
+
+## Key Source Modules & Symbols
+
+| Module / Path | Primary Responsibility | Key Symbols / Contracts |
 | :--- | :--- | :--- |
-| Input / Parser | Reads local files, CLI flags, or structured payloads | Fails closed on malformed input or missing paths |
-| Core Engine | Applies deterministic domain logic and invariants | Pure functions; no silent exception swallowing |
-| Output / Export | Formats UTF-8 CSV, Markdown, JSON, or MCP responses | Atomic writes and deterministic ordering |
-| Verification | Automated tests and offline quickstart fixtures | CI-reproducible with zero external credentials |
+| `src/siglum/core.py` | Validation, trust tiers, path resolution, graph, conflict, migration | `validate_bundle`, `I204`, `E301`, `verified[].at >= generated.at` |
+| `src/siglum/models.py` | Typed report & bundle dataclasses | `errors_count`, `i204_concepts` |
+| `src/siglum/cli.py` | 9-subcommand CLI entrypoint (`siglum.cli:main`) | `validate`, `trust`, `resolve`, `graph`, `index`, `migrate`, `conflict`, `benchmark`, `mcp` |
+| `src/siglum/mcp_server.py` | Stdio MCP server (`siglum.mcp_server:main`) | `siglum-mcp` |
+| `src/siglum/rust_core/fallback.py` | Exact pure-Python fallback engine | `using_rust_backend()` |
+| `rust/` | Pure Safe Rust (`#![forbid(unsafe_code)]`) crate | `siglum_core`, `siglum-worker --worker` |
 
-## Data Flow & Design Principles
+## AIAG-VDA FMEA Failure Mode Matrix
 
-- **Offline-First:** Core functionality executes locally without requiring live third-party services.
-- **Clean Boundaries:** Parsing, computation, and I/O remain decoupled for straightforward unit testing.
-- **Explicit Errors:** Invalid inputs raise descriptive exceptions rather than silently producing corrupted output.
-- **Minimal Dependencies:** Relies on standard library primitives and well-maintained ecosystem packages.
-- **Documentation Sync:** Architecture diagrams and CLI/API tables stay aligned with repository entry points.
+| Failure Mode | Potential Effect | Severity | Occurrence | Detection | Mitigation |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| Agent edits file without re-verification | Stale human approval served as trusted (`I204`) | High | High | High | Current-only UTC rule `verified[].at >= generated.at` |
+| Path traversal (`../`) outside bundle root | Arbitrary file read / broken sandbox (`E301`) | High | Low | High | Strict bundle-root containment in §6 resolver |
+| Rejecting valid custom `x-*` extensions | Fragile cross-org bundle interoperability | Medium | Medium | High | Permissive OKF v0.3 consumer model |
+| Misclassifying `README.md` / `AGENTS.md` | Spurious CI failures on non-concept docs | Low | High | High | Skip Markdown files lacking required `type` key |
+| Expired `stale_after` concept silently trusted | Outdated policy/fact fed to agent | High | Medium | Medium | Explicit §5.4/§5.5 lifecycle freshness auditing |
+| Ambiguous competing concept definitions | Non-deterministic RAG retrieval | Medium | Low | High | Deterministic 4-step §9 conflict tie-breaking |
+| Missing `siglum-worker` binary | Broken CI/local invocation | Low | Medium | High | Automatic pure-Python fallback in `rust_core/fallback.py` |
+| Divergent Rust vs Python output | Silent parity regression | High | Low | High | `mutmut` + `hypothesis` differential tests across both paths |
 
-## Runtime Guarantees & Verification
+## Verification & Quality Gates
 
-- **Determinism:** All core algorithms avoid hidden mutable global state and produce reproducible outputs given identical inputs and seeds.
-- **Safety Boundaries:** Input parsing enforces explicit bounds and sanitizes untrusted strings before rendering or persistence.
-- **Rust–Python Parity:** Where a `rust/` crate is present (`#![forbid(unsafe_code)]`), Python fallback modules preserve 1:1 behavioral parity.
-- **Zero Lock-In:** Local CLI execution requires no hosted SaaS backend, telemetry callback, or external API key.
-- **Testing:** Run `pytest -q` (and `cargo test --manifest-path rust/Cargo.toml` when Rust is present) before releasing changes.
+- **Tests:** `pytest` (`addopts = "-W error"`, `pytest-cov>=5.0.0`, `hypothesis>=6.100.0`, `fuzz_long` atheris marker).
+- **Static checks:** `ruff` (`line-length = 100`, `target-version = "py310"`), `mypy>=1.14.0`, `bandit>=1.7.8`.
+- **Mutation testing:** `mutmut` targeting `src/siglum/core.py` and `src/siglum/rust_core/fallback.py`.
+- **License:** `Apache-2.0` (`LICENSE`, `NOTICE`).
 
-## Operational Runbook
+## Operational & Integration Guide
 
-1. Install dependencies in an isolated virtual environment (`uv venv && uv pip install -e .`).
-2. Run the smoke test / quickstart example to confirm local environment integrity.
-3. Execute automated checks and inspect exit codes (`0` = pass, non-zero = actionable failure).
-4. Review diffs before tagging a release or updating documentation cross-links.
+### CI/CD Integration Pattern
+1. Install `siglum` (`pip install siglum`) or run with the optional compiled `siglum-worker` binary.
+2. Execute `siglum validate ./my-bundle --json` on every pull request touching OKF v0.3 concept files.
+3. Fail merges on `errors_count > 0` (`E301` path escapes, malformed YAML 1.2 frontmatter) and review `i204_concepts` whenever agents edit previously verified concepts.
+4. Use `siglum migrate` when upgrading legacy v0.2 bundles with root-relative paths to strict v0.3 file-relative paths.
 
-## Failure Modes & Effects Analysis (AIAG-VDA FMEA)
+### Boundary & Non-Goals
+- `siglum` validates structural conformance, trust-tier timestamps, path sandboxing, lifecycle flags, and conflict tie-breaking.
+- It does **not** perform Markdown prose linting (pair with `Vale`), general Markdown formatting (`markdownlint`), live HTTP link checking (`Lychee`), or vector similarity search.
 
-| ID | Failure Mode | Effect | S | O | D | Action Priority | Mitigation |
-| :--- | :--- | :--- | :-: | :-: | :-: | :-: | :--- |
-| F-01 | Malformed or unexpected input format | Parse error or incorrect output | 7 | 4 | 2 | Medium | Validate schema/inputs up front; fail closed |
-| F-02 | Missing optional runtime dependency | Feature unavailable at runtime | 5 | 4 | 2 | Low | Guard optional imports and provide clear install hint |
-| F-03 | Upstream markup or spec drift | Selector or contract mismatch | 6 | 4 | 3 | Medium | Pin offline test fixtures and surface explicit errors |
-| F-04 | Unbounded resource usage on large input | High latency or memory spike | 6 | 3 | 2 | Low | Enforce explicit timeouts and input size caps |
-| F-05 | Silent exception or partial write | Corrupted output artifact | 8 | 2 | 2 | Low | Propagate errors and avoid partial overwrite |
+## Appendix: Package Metadata
 
-## Extension Points
+- **Version:** `0.1.3` (`pyproject.toml`), `Apache-2.0`, `requires-python = ">=3.10"`, `dependencies = []`.
+- **Entrypoints:** `siglum = "siglum.cli:main"`, `siglum-mcp = "siglum.mcp_server:main"`.
 
-- Add new fixture-backed tests under `tests/` whenever introducing parser or engine rules.
-- Keep examples under `examples/` runnable offline so users can verify behavior in under 30 seconds.
-- Document breaking interface changes in `CHANGELOG.md` and update `README.md` Quickstart snippets.
 
-## See Also
-
-- [README](../README.md)
-- [Competitive Research](COMPETITIVE_RESEARCH.md)
-
-## Security & Reliability Checklist
-
-- Validate all external inputs (paths, CLI flags, XML/HTML payloads, JSON frames) before processing.
-- Reject untrusted path traversal segments and avoid dynamic code evaluation (`eval`/`exec`).
-- Pin explicit timeouts on any optional network operations (`<= 15` seconds by default).
-- Enforce deterministic sorting when emitting CSV, JSON, or Markdown artifacts to prevent noisy diffs.
-- Never embed credentials, tokens, or personal data in fixtures, logs, or committed configuration files.
-
-## Troubleshooting Matrix
-
-| Symptom | Likely Cause | Resolution |
-| :--- | :--- | :--- |
-| ImportError on optional dependency | Extra not installed in active venv | Install optional extra or run pure-stdlib fallback |
-| Unexpected empty output | Input file empty or format mismatch | Run bundled quickstart fixture to verify parser |
-| Test failure after local edit | Behavior drift or broken contract | Inspect `pytest -q` traceback and restore invariant |
-| Slow execution on large file | Unbounded input or missing Rust build | Build optional Rust core or split large batch |
-
-## Changelog & Versioning Guidance
-
-- Follow Semantic Versioning (`MAJOR.MINOR.PATCH`) for CLI flags, public Python APIs, and output schemas.
-- Document every breaking change in `CHANGELOG.md` before tagging a release.

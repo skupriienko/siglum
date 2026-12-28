@@ -46,7 +46,7 @@ Runnable examples are in [examples/](examples/) (`01_quickstart.py`, `02_real_wo
 
 See [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) for the ecosystem comparison matrix.
 
-| Dimension | `siglum` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
+| Dimension | `siglum` | `markdownlint` | `Vale` | `Lychee` |
 | :--- | :---: | :---: | :---: | :---: |
 | Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
 | Zero heavyweight runtime deps | Yes | Yes | No | N/A |
